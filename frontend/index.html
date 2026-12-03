@@ -54,7 +54,11 @@
         ["蜂群", dash.yard.colony_count, "已锁 " + dash.yard.locked_count],
         ["摇蜜场次", dash.sessions.total, "进行中 " + dash.sessions.open_sessions],
         ["封存桶批", dash.drums.sealed_fills, "余蜜 " + dash.drums.residual_kg_total + " kg"],
-        ["正式定级", dash.grades.formal_count, "影子 " + dash.grades.shadow_count],
+        [
+          "正式定级",
+          dash.grades.formal_count,
+          `影子 ${dash.grades.shadow_count} · 等外影 ${dash.grades.dengwai_shadow_count ?? 0} · 正式等外 ${dash.grades.dengwai_formal_count ?? 0}`,
+        ],
       ];
       document.getElementById("stats").innerHTML = cells
         .map(

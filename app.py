@@ -1,6 +1,7 @@
 """hivepress · 蜂场摇蜜封桶定级台入口。"""
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
@@ -28,17 +29,38 @@ FRONTEND = ROOT / "frontend"
 
 app = FastAPI(title="hivepress", version="1.0.0")
 _CONN = None
+# hivepress-15 并发加固：FastAPI 同步端点跑在多线程线程池里，SQLite 连接不跨线程
+# 共享（否则并发升正会出现 transaction/cursor 串扰 500）。每个工作线程按当前
+# HIVEPRESS_DB 路径持有自己的连接；建表/种子按库路径只引导一次。跨连接的写互斥
+# 仍由 backend.mutex 的令牌表与 SQLite 文件锁承担。
+_CONN_LOCAL = threading.local()
+_BOOTSTRAPPED_PATHS: set[str] = set()
+_BOOT_LOCK = threading.Lock()
 
 
 def db():
     global _CONN
-    if _CONN is None:
-        _CONN = store.bootstrap()
-        identity.ensure_demo_staff(_CONN)
-        optics_stub.ensure(_CONN)
-        humid_stub.ensure(_CONN)
-        _CONN.commit()
-    return _CONN
+    db_path = store.resolve_db()
+    path_key = str(db_path)
+    conn = getattr(_CONN_LOCAL, "conn", None)
+    if conn is not None and getattr(_CONN_LOCAL, "path", None) == path_key:
+        return conn
+
+    with _BOOT_LOCK:
+        if path_key not in _BOOTSTRAPPED_PATHS:
+            boot = store.bootstrap(db_path)
+            identity.ensure_demo_staff(boot)
+            optics_stub.ensure(boot)
+            humid_stub.ensure(boot)
+            boot.commit()
+            # 兼容旧夹具对 app._CONN 的重置约定：保留引导连接引用。
+            _CONN = boot
+            _BOOTSTRAPPED_PATHS.add(path_key)
+
+    conn = store.open_db(db_path)
+    _CONN_LOCAL.conn = conn
+    _CONN_LOCAL.path = path_key
+    return conn
 
 
 @app.on_event("startup")

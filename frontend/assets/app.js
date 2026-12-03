@@ -124,6 +124,25 @@
     return v ? "是" : "否";
   }
 
+  /**
+   * hivepress-15：定级证行动作映射（定级出证页与任何证列表共用）。
+   * 只认后端等级联查下发的 promotable / promote_block_reason：
+   * 等外（不合格）影子证 → 红色「等外·禁升正」章，绝不渲染升正按钮（杜绝假绿）；
+   * 仅封存且等级合格的影子证 → 绿色升正按钮；正式证 → 正式章。
+   */
+  function ticketAction(t) {
+    if (!t) return "";
+    if (!t.is_shadow) {
+      return badge("正式", "seal");
+    }
+    if (t.promotable) {
+      return `<button data-promote="${Number(t.id)}" type="button">升正</button>`;
+    }
+    const reason = t.promote_block_reason || (t.grade === "等外" ? "等外禁止升正" : "待封存");
+    const label = t.grade === "等外" ? "等外·禁升正" : "待封存·不可升正";
+    return `<span class="badge bad" title="${escapeHtml(reason)}">${label}</span>`;
+  }
+
   function escapeHtml(s) {
     return String(s == null ? "" : s)
       .replace(/&/g, "&amp;")
@@ -151,6 +170,7 @@
     user,
     token,
     badge,
+    ticketAction,
     fmtBool,
     escapeHtml,
     fillSelect,

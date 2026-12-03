@@ -45,6 +45,7 @@
 
     <div class="card">
       <h2>定级证</h2>
+      <p class="muted">动作以服务端等级联查下发的 <code>promotable</code> 为准：等外（不合格）影子证只盖红色「等外章」并标注「等外·禁升正」，不渲染升正按钮；升正写口在同一事务内联查等级，不合格一律拒写，正式定级区零增。</p>
       <table>
         <thead><tr><th>证号</th><th>桶批</th><th>等级</th><th>状态</th><th>操作</th></tr></thead>
         <tbody id="tickets"></tbody>
@@ -72,16 +73,16 @@
         .join("");
       document.getElementById("tickets").innerHTML = tickets
         .map((t) => {
-          const promote =
-            t.is_shadow
-              ? `<button data-promote="${t.id}" type="button">升正</button>`
-              : HP.badge("正式", "seal");
+          const gradeCell =
+            t.grade === "等外"
+              ? `${HP.escapeHtml(t.grade)} ${HP.badge("等外章", "bad")}`
+              : HP.escapeHtml(t.grade);
           return `<tr>
             <td>${HP.escapeHtml(t.ticket_code)}</td>
             <td>${HP.escapeHtml(t.fill_code)}</td>
-            <td>${HP.escapeHtml(t.grade)}</td>
+            <td>${gradeCell}</td>
             <td>${HP.escapeHtml(t.status)}</td>
-            <td>${promote}</td>
+            <td>${HP.ticketAction(t)}</td>
           </tr>`;
         })
         .join("");
